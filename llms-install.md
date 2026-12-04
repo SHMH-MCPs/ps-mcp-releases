@@ -14,7 +14,10 @@ $setup = "$env:TEMP\PsMcp-Setup.exe"
 Invoke-WebRequest "https://github.com/SHMH-MCPs/ps-mcp-releases/releases/latest/download/PsMcp-Setup.exe" -OutFile $setup
 $p = Start-Process $setup -ArgumentList "/quiet" -NoNewWindow -PassThru -RedirectStandardOutput "$env:TEMP\PsMcp-Setup.out.txt"
 $null = $p.Handle; $p.WaitForExit(); "Exit code: $($p.ExitCode)"   # 0 = installed
-Get-Content "$env:TEMP\PsMcp-Setup.out.txt" -Tail 30   # what setup did
+# What setup did (UTF-8, or the PC's ANSI code page; shared read: a helper may still hold the file)
+$s = [IO.File]::Open("$env:TEMP\PsMcp-Setup.out.txt", "Open", "Read", "ReadWrite"); $b = [byte[]]::new($s.Length); $null = $s.Read($b, 0, $b.Length); $s.Close()
+$t = try { [Text.UTF8Encoding]::new($false, $true).GetString($b) } catch { [Text.Encoding]::GetEncoding((Get-Culture).TextInfo.ANSICodePage).GetString($b) }
+$t -split "`r?`n" | Select-Object -Last 30
 
 # Only if setup said this PC is not signed in: the person signs in once (Microsoft, Google or GitHub)
 Start-Process "$env:APPDATA\MCPs\PsMcp\bin\ps-mcp.exe" -ArgumentList "--login --gui"
